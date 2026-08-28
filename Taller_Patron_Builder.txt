@@ -1,0 +1,198 @@
+
+TALLER: PATRON DE DISEÑO BUILDER
+
+
+
+PARTE 1 - PREGUNTAS CONCEPTUALES
+
+
+1. ¿Qué problema resuelve el patrón Builder? Mencione al menos dos
+   desventajas del "constructor telescópico".
+
+El Builder resuelve el problema de construir objetos complejos que
+tienen muchos atributos, varios de ellos opcionales, sin tener que
+crear un constructor gigante o decenas de constructores sobrecargados
+para cubrir todas las combinaciones posibles.
+
+Desventajas del constructor telescópico:
+- Poca legibilidad: al llamar, por ejemplo,
+  new Pizza("delgada", "grande", true, false, true, false, "bbq")
+  no queda claro qué significa cada valor sin ir a revisar la firma
+  del constructor.
+- Propenso a errores: como varios parámetros son del mismo tipo
+  (varios boolean o String seguidos), es fácil invertir el orden por
+  accidente y el compilador no lo detecta.
+- (Extra) Obliga a pasar valores para campos que no interesan (aunque
+  sea null o false), y cada nueva combinación "obligatorio/opcional"
+  tiende a generar una nueva sobrecarga, lo cual es difícil de
+  mantener.
+
+
+2. Nombre los 4 roles clásicos del patrón y explique en una frase qué
+   hace cada uno.
+
+- Product: el objeto complejo final que se quiere construir (el
+  resultado).
+- Builder (interfaz/abstracta): declara los métodos para ir
+  construyendo las partes del producto, sin implementarlos.
+- ConcreteBuilder: implementa esos métodos, ensambla las partes
+  concretas y sabe cómo entregar el producto final.
+- Director: conoce el orden/receta de pasos necesarios para construir
+  una configuración particular, y usa el Builder sin conocer los
+  detalles internos de construcción.
+
+
+3. ¿Por qué se suele omitir el rol Director?
+
+Porque en la práctica moderna, sobre todo con el builder fluido
+(encadenamiento de métodos), el propio cliente puede llamar los
+métodos del builder en el orden que necesite y decidir qué campos
+setear. El Director solo aporta valor real cuando existen "recetas"
+de construcción fijas y repetidas que vale la pena encapsular en un
+solo lugar; si no hay esa repetición, agregar un Director es una capa
+extra innecesaria.
+
+
+4. ¿Cuál es la diferencia entre la construcción y la representación
+   final del objeto en el patrón Builder?
+
+La construcción es el proceso paso a paso (las llamadas a los
+métodos del builder que van configurando cada parte). La
+representación final es el objeto Product ya terminado e inmutable,
+que resulta de ese proceso. La idea clave del patrón es que el mismo
+proceso de construcción (mismos pasos) puede producir
+representaciones distintas si se usa un ConcreteBuilder diferente.
+
+
+
+PARTE 2 - REFACTORIZACION
+
+
+Clase Pizza refactorizada usando Builder con encadenamiento de
+métodos, permitiendo definir solo los campos que se necesiten:
+
+public class Pizza {
+    private final String masa;
+    private final String tamano;
+    private final boolean queso;
+    private final boolean pepperoni;
+    private final boolean champinones;
+    private final boolean pina;
+    private final String salsa;
+
+    private Pizza(Builder b) {
+        this.masa = b.masa;
+        this.tamano = b.tamano;
+        this.queso = b.queso;
+        this.pepperoni = b.pepperoni;
+        this.champinones = b.champinones;
+        this.pina = b.pina;
+        this.salsa = b.salsa;
+    }
+
+    public static class Builder {
+        private String masa;
+        private String tamano;
+        private boolean queso;
+        private boolean pepperoni;
+        private boolean champinones;
+        private boolean pina;
+        private String salsa;
+
+        public Builder masa(String masa) { this.masa = masa; return this; }
+        public Builder tamano(String tamano) { this.tamano = tamano; return this; }
+        public Builder queso(boolean queso) { this.queso = queso; return this; }
+        public Builder pepperoni(boolean pepperoni) { this.pepperoni = pepperoni; return this; }
+        public Builder champinones(boolean champinones) { this.champinones = champinones; return this; }
+        public Builder pina(boolean pina) { this.pina = pina; return this; }
+        public Builder salsa(String salsa) { this.salsa = salsa; return this; }
+
+        public Pizza build() { return new Pizza(this); }
+    }
+}
+
+Ejemplo de uso (solo se definen los campos que interesan):
+
+Pizza p = new Pizza.Builder()
+        .masa("delgada")
+        .queso(true)
+        .salsa("bbq")
+        .build();
+
+
+
+PARTE 3 - IDENTIFICAR LOS ROLES
+
+
+a) interface CarroBuilder { void ponerMotor(String m); void ponerColor(String c);
+   Carro getResultado(); }
+   -> Builder
+
+b) class CarroDeportivoBuilder implements CarroBuilder { ... }
+   -> ConcreteBuilder
+
+c) class CarroDirector { void construirEdicionLimitada() { ... } }
+   -> Director
+
+d) class Carro { private final String motor; private final String color; }
+   -> Product
+
+
+
+PARTE 4 - ENCONTRAR EL ERROR
+
+
+Problema:
+El campo "computador" se crea una sola vez, en la declaración del
+builder (private Computador computador = new Computador();). Si se
+reutiliza la misma instancia de ComputadorBuilder para armar un
+segundo computador, se sigue modificando el MISMO objeto que ya se
+había "entregado" con el primer build(). Como build() solo hace
+"return computador;" (no crea una copia nueva ni resetea nada), el
+primer computador que se creía terminado también se ve afectado por
+los cambios posteriores: ambas "instancias" en realidad apuntan al
+mismo objeto en memoria.
+
+Cómo arreglarlo (dos opciones válidas):
+
+Opción 1 - Resetear el estado interno cada vez que se termina de
+construir:
+
+public Computador build() {
+    Computador resultado = computador;
+    computador = new Computador(); 
+    return resultado;
+}
+
+Opción 2 - No reutilizar la misma instancia del builder entre
+computadores distintos: crear un "new ComputadorBuilder()" cada vez
+que se necesite un computador nuevo.
+
+
+
+PARTE 5 - PARA ARGUMENTAR
+
+
+Casos donde es FAVORABLE aplicar el patrón Builder:
+
+1. Objetos con muchos atributos, varios de ellos opcionales. Ejemplo:
+   configurar una petición HTTP con headers, timeouts y parámetros
+   opcionales.
+2. Ejemplo 2: el caso de la clase Pizza (Parte 2), donde cada pedido
+   puede tener una combinación distinta de ingredientes.
+   (Otro ejemplo aplicable: un objeto de dominio complejo que debe
+   quedar inmutable pero se arma en varios pasos, como el Personaje
+   de un RPG.)
+
+Casos donde NO es favorable aplicar el patrón Builder:
+
+1. Objetos simples con pocos atributos (2-3) y todos obligatorios; un
+   constructor normal es más directo y usar Builder aquí sería
+   sobreingeniería.
+2. Objetos que se modifican constantemente durante su ciclo de vida
+   (mutables, con muchos setters usados después de creados); el
+   Builder no aporta mucho en ese caso, tiene más sentido usar
+   setters normales o el patrón Prototype si se necesitan copias.
+
+
+
