@@ -1,0 +1,21 @@
+NetBeans
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+
+Compiled files
+/build/
+/out/
+
+Java compiled files
+*.class
+
+IDE files
+.idea/
+*.iml
+
+Operating system files
+.DS_Store
+Thumbs.db
